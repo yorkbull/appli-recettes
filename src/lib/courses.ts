@@ -26,7 +26,7 @@ const contient = (nom: string, mots: string[]) => mots.some(m => new RegExp(`(^|
 const SURGELES = ['surgele', 'glace\\b', 'glaces\\b', 'frites'];
 // Produits d'épicerie qui contiennent un mot de fruit, de légume ou de crèmerie (« jus de citron », « lait de coco »)
 const EPICERIE_AVANT = ['bouillon', 'fond de', 'cube', 'confiture', 'jus d', 'sirop', 'compote', 'sauce', 'puree d', 'concentre', 'noix de muscade', 'en poudre', 'seche', 'lait de coco',
-  'chocolat', 'cacao', 'en conserve', 'en boite', 'pelee', 'coulis', 'huile', 'vinaigre', 'pate a tartiner', 'cornichon', 'olive', 'capre', 'raisins sec', 'fruits sec'];
+  'chocolat', 'cacao', 'en conserve', 'en boite', 'pelee', 'concasse', 'coulis', 'huile', 'vinaigre', 'pate a tartiner', 'cornichon', 'olive', 'capre', 'raisins sec', 'fruits sec'];
 // Rayon frais : pâtes à dérouler (avant l'épicerie, pour ne pas les confondre avec les pâtes sèches) ; « 1 pâte » seule au singulier = pâte à dérouler
 const FRAIS_AVANT = ['pate$', 'pate feuillet', 'pate bris', 'pate sabl', 'pate a pizza', 'pates fraiches', 'gnocchi', 'tofu', 'houmous', 'pesto'];
 const LEGUMES = ['pomme de terre', 'pommes de terre', 'patate', 'carotte', 'oignon', 'echalote', 'ail\\b', 'poireau', 'courgette', 'aubergine', 'poivron', 'tomate', 'salade', 'laitue', 'epinard',
@@ -84,13 +84,27 @@ export function lireLigne(ligne: string, facteur: number): Lu[] {
     return l.replace(/^(quelques|un peu d[e’']|du|de la|des)\s+/i, '').split(/\s*,\s*|\s+et\s+/).filter(Boolean).map(n => ({ nom: n, unite: '', valeur: null }));
   }
   let reste = l.slice(q.fin).trim(), unite = '', k = 1;
+  // « 1 petite boîte de maïs », « 1 grosse poignée » : l'adjectif avant l'unité est ignoré
+  const adj = reste.match(/^(petite?s?|grande?s?|gros(?:se)?s?|bonne?s?)\s+/i);
+  if (adj && UNITES.some(([re]) => re.test(reste.slice(adj[0].length)))) reste = reste.slice(adj[0].length);
   for (const [re, base, mult] of UNITES) {
     const m = reste.match(re);
     if (m) { unite = base || singulier(m[0]); k = mult; reste = reste.slice(m[0].length).trim(); break; }
   }
-  const nom = reste.replace(/^(de\s+|d[’']\s*)/i, '').trim();
+  let nom = reste.replace(/^(de\s+|d[’']\s*)/i, '').trim();
+  // « 1 boîte de tomates » : des tomates en conserve, pas des tomates fraîches (rayon, frigo et liste séparés)
+  if (nom && /^bo[iî]te$/.test(unite) && !forme(nom)) nom += ' en boîte';
   return [{ nom: nom || l, unite, valeur: q.v * k * facteur }];
 }
+
+// Forme du produit : « tomates » (fraîches) ≠ « tomates pelées », « tomates séchées », « purée de tomates », « sauce tomate »…
+// Deux noms de formes différentes ne sont jamais le même produit (frigo et placard). Chaîne vide = produit brut.
+const FORMES: [string, RegExp][] = [
+  ['conserve', /(^|[^a-z])(boite|conserve|pelee|concasse)/], ['seche', /(^|[^a-z])(seche|deshydrat)/], ['puree', /(^|[^a-z])puree/],
+  ['concentre', /concentre/], ['sauce', /(^|[^a-z])(sauce|coulis|passata|ketchup)/], ['poudre', /en poudre|moulu/], ['jus', /(^|[^a-z])jus([^a-z]|$)/],
+  ['surgele', /surgele/], ['sucre', /(^|[^a-z])(confit|compote|sirop)/], ['fume', /(^|[^a-z])fume/], ['huile', /(^|[^a-z])huile/],
+];
+export const forme = (nom: string) => { const n = sansAccent(nom); return FORMES.filter(([, re]) => re.test(n)).map(([f]) => f).join('+'); };
 
 // « 1 pâte » (singulier, sans précision) est une pâte à dérouler, « des pâtes » sont des pâtes sèches : clés différentes
 export const pateADerouler = (nom: string) => /(^|[^a-z])pate$/.test(sansAccent(nom).trim());

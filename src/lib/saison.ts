@@ -1,6 +1,7 @@
 // Fruits et légumes de saison en France (mois de récolte en plein champ, 1 = janvier).
 // Les produits de garde ou importés toute l'année (oignon, pomme de terre, carotte, citron, banane…) ne comptent pas.
 import type { Recette } from '../types';
+import { forme } from './courses';
 
 const T = String.raw`
 asperge|4,5,6
@@ -60,7 +61,7 @@ const PRODUITS = T.trim().split('\n').map(l => { const [mots, mois] = l.split('|
 // Le produit le plus précis trouvé dans une ligne (« chou-fleur » plutôt que « chou », « pomme de terre » n'est pas une pomme)
 function produit(ligne: string) {
   const t = sa(ligne);
-  if (/ pommes? de terre /.test(t) || / noix de coco /.test(t) || / jus d/.test(t)) return null;
+  if (/ pommes? de terre /.test(t) || / noix de coco /.test(t) || forme(ligne)) return null; // tomates en boîte, purée, jus, surgelés… : pas de saison
   let best: (typeof PRODUITS)[number] | null = null, lg = 0;
   for (const p of PRODUITS) for (const m of p.mots) if (m.length > lg && new RegExp(` ${m}(s|x)? `).test(t)) { best = p; lg = m.length; }
   return best;

@@ -1,13 +1,14 @@
 // Frigo et placard : produits déjà à la maison.
 // Ils sortent de la liste de courses, et « Avec ce que j'ai » classe les recettes selon ce qu'il manque.
 import type { Recette } from '../types';
-import { cleDe, lireLigne, pateADerouler } from './courses';
+import { cleDe, forme, lireLigne, pateADerouler } from './courses';
 import { trouverAliment } from './nutrition';
 
 // Même produit ? « emmental râpé » = « emmental », « pommes de terre » = « pomme de terre », mais « lait de coco » ≠ « lait »
 export function memeProduit(a: string, b: string): boolean {
   if (cleDe(a) === cleDe(b)) return true;
   if (pateADerouler(a) || pateADerouler(b)) return false; // « pâte » seule ≠ « pâtes » (le dictionnaire les confond)
+  if (forme(a) !== forme(b)) return false; // « tomates » ≠ « tomates pelées », « purée de tomates », « tomates séchées »…
   const x = trouverAliment(a), y = trouverAliment(b);
   return !!x && x === y;
 }
