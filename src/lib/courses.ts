@@ -18,7 +18,8 @@ export const RAYONS: { id: Rayon; titre: string }[] = [
 
 export interface Article { cle: string; nom: string; quantite: string; rayon: Rayon; libre?: boolean }
 
-const sansAccent = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').toLowerCase();
+const sansAccent = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').toLowerCase()
+  .replace(/\bpates (feuillet|bris|sabl|a pizza)/g, 'pate $1'); // « pâtes brisées » (Marmiton) = pâte brisée, pas des pâtes
 const contient = (nom: string, mots: string[]) => mots.some(m => new RegExp(`(^|[^a-z])${m}`).test(nom));
 
 // Mots-clés sans accents, au singulier (le pluriel est couvert : « carotte » trouve « carottes »)
@@ -26,8 +27,8 @@ const SURGELES = ['surgele', 'glace\\b', 'glaces\\b', 'frites'];
 // Produits d'épicerie qui contiennent un mot de fruit, de légume ou de crèmerie (« jus de citron », « lait de coco »)
 const EPICERIE_AVANT = ['bouillon', 'fond de', 'cube', 'confiture', 'jus d', 'sirop', 'compote', 'sauce', 'puree d', 'concentre', 'noix de muscade', 'en poudre', 'seche', 'lait de coco',
   'chocolat', 'cacao', 'en conserve', 'en boite', 'pelee', 'coulis', 'huile', 'vinaigre', 'pate a tartiner', 'cornichon', 'olive', 'capre', 'raisins sec', 'fruits sec'];
-// Rayon frais : pâtes à dérouler (avant l'épicerie, pour ne pas les confondre avec les pâtes sèches)
-const FRAIS_AVANT = ['pate feuillet', 'pate bris', 'pate sabl', 'pate a pizza', 'pates fraiches', 'gnocchi', 'tofu', 'houmous', 'pesto'];
+// Rayon frais : pâtes à dérouler (avant l'épicerie, pour ne pas les confondre avec les pâtes sèches) ; « 1 pâte » seule au singulier = pâte à dérouler
+const FRAIS_AVANT = ['pate$', 'pate feuillet', 'pate bris', 'pate sabl', 'pate a pizza', 'pates fraiches', 'gnocchi', 'tofu', 'houmous', 'pesto'];
 const LEGUMES = ['pomme de terre', 'pommes de terre', 'patate', 'carotte', 'oignon', 'echalote', 'ail\\b', 'poireau', 'courgette', 'aubergine', 'poivron', 'tomate', 'salade', 'laitue', 'epinard',
   'chou', 'brocoli', 'haricot vert', 'haricots verts', 'petits pois', 'petit pois', 'champignon', 'concombre', 'radis', 'navet', 'betterave', 'celeri', 'fenouil', 'potiron', 'potimarron', 'courge',
   'butternut', 'asperge', 'artichaut', 'endive', 'mache', 'roquette', 'mais\\b', 'avocat', 'gingembre', 'piment', 'persil', 'ciboulette', 'basilic', 'coriandre', 'menthe', 'aneth', 'thym', 'romarin',
@@ -91,7 +92,9 @@ export function lireLigne(ligne: string, facteur: number): Lu[] {
   return [{ nom: nom || l, unite, valeur: q.v * k * facteur }];
 }
 
-export const cleDe = (nom: string) => sansAccent(nom).replace(/[’']/g, ' ').replace(/\b(\w{3,}?)(s|x)\b/g, '$1').replace(/\s+/g, ' ').trim();
+// « 1 pâte » (singulier, sans précision) est une pâte à dérouler, « des pâtes » sont des pâtes sèches : clés différentes
+export const pateADerouler = (nom: string) => /(^|[^a-z])pate$/.test(sansAccent(nom).trim());
+export const cleDe = (nom: string) => pateADerouler(nom) ? 'pate a derouler' : sansAccent(nom).replace(/[’']/g, ' ').replace(/\b(\w{3,}?)(s|x)\b/g, '$1').replace(/\s+/g, ' ').trim();
 
 function formaterQuantite(v: number, unite: string): string {
   if (unite === 'g') return v >= 1000 ? `${formater(v / 1000)} kg` : `${formater(v)} g`;

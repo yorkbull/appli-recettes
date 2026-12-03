@@ -62,7 +62,9 @@ const res = []; const ok = (n, c, d = '') => { res.push([c ? '✓' : '✗', n, d
   const caseLundiSoir = page.locator('.jour').nth(0).locator('.case').nth(2);
   const b = await caseLundiSoir.boundingBox();
   await page.mouse.move(b.x + 100, b.y + 20); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
-  await page.waitForSelector('.feuille'); await page.click('text=Faire des restes pour mardi midi');
+  await page.waitForSelector('.feuille'); await page.click('text=Faire des restes…');
+  ok('Restes : jour au choix (7 jours)', await page.locator('.choix-restes .pastille').count() === 10, String(await page.locator('.choix-restes .pastille').count()));
+  await page.click('.choix-restes >> text=Restes mardi midi');
   ok('Restes mardi midi', (await page.locator('.jour').nth(1).locator('.case').nth(1).innerText()).includes('Restes'));
   ok('Portions doublées lundi soir (2 → 4)', (await caseLundiSoir.innerText()).includes('4 p.'), await caseLundiSoir.innerText());
   // déplacer les restes vers jeudi midi
@@ -88,6 +90,19 @@ const res = []; const ok = (n, c, d = '') => { res.push([c ? '✓' : '✗', n, d
   await page.click('.menu a:has-text("Mois")'); await page.waitForSelector('.grille-mois');
   ok('Vue mois avec repas', (await page.locator('.points i.plein').count()) >= 4, String(await page.locator('.points i.plein').count()));
   await shot('07-mois');
+
+  // Courses, frigo, batch cooking, sauvegardes
+  await page.click('.menu a:has-text("Courses")'); await page.waitForSelector('.carte.rayon');
+  const nArt = await page.locator('.article').count(); ok('Courses : articles de la semaine', nArt > 3, String(nArt));
+  await page.locator('.article', { hasText: 'Lardons' }).locator('button').click(); await page.waitForTimeout(200);
+  ok('Frigo : lardons sortis de la liste', await page.locator('.article', { hasText: 'Lardons' }).count() === 0 && (await page.innerText('body')).includes('Pas besoin d’acheter'));
+  await page.click('button[aria-label="Retirer Lardons du frigo"]'); await page.waitForTimeout(200);
+  ok('Frigo : lardons revenus', await page.locator('.article', { hasText: 'Lardons' }).count() === 1);
+  await shot('07b-courses');
+  await page.goto(BASE + '#/batch'); await page.waitForTimeout(500);
+  ok('Batch cooking : écran affiché', (await page.innerText('body')).toLowerCase().includes('batch'));
+  await shot('07c-batch');
+  await page.goto(BASE + '#/semaine'); await page.waitForSelector('.case');
 
   // Nouvelle recette par texte collé + photo
   await page.click('a[aria-label="Ajouter une recette"]'); await page.click('text=Coller le texte d’une recette');

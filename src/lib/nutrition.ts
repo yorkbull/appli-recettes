@@ -126,7 +126,8 @@ tortilla;wrap|300|8|50|7|40|
 pain pita;pita|275|9|55|1.2|70|
 brioche|360|8|50|14|40|
 pate feuilletee|400|5.5|37|25|230|
-pate brisee;pate sablee|430|6|45|25|230|
+pate brisee|430|6|45|25|230|
+pate sablee|430|6|45|25|230|
 pate a pizza|270|8|45|6|260|
 pate;pates;spaghetti;tagliatelle;penne;macaroni;coquillette;fusilli;linguine;farfalle;vermicelle;lasagne|355|12|71|1.5||
 pates fraiches;raviolis;ravioli|280|11|52|2.5||
@@ -201,7 +202,8 @@ gelatine|340|85|0|0|2|
 `;
 
 interface Aliment { mots: string[]; kcal: number; prot: number; gluc: number; lip: number; piece?: number; densite?: number }
-const sansAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae').toLowerCase().replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim();
+const sansAccent = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/œ/g, 'oe').replace(/æ/g, 'ae').toLowerCase().replace(/[’']/g, ' ').replace(/\s+/g, ' ').trim()
+  .replace(/\bpates (feuillet|bris|sabl|a pizza)/g, 'pate $1'); // « pâtes brisées » = pâte brisée, pas des pâtes
 
 const ALIMENTS: Aliment[] = TABLE.trim().split('\n').map(l => {
   const [mots, kcal, prot, gluc, lip, piece, densite] = l.split('|');

@@ -3,7 +3,7 @@
 const sa = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 const REGLES: [RegExp, string][] = [
-  [/(porter|amener) a ebullition|eau (bouillante|frem|salee)|casserole d.eau|faire bouillir|blanchir/, 'Booster (P) avec couvercle : l’eau bout en 4 à 6 min, inutile de la lancer à l’avance. Puis 7 pour garder l’ébullition.'],
+  [/(porter|amener) a ebullition|eau (bouillante|frem|salee)|casserole d.eau|faire bouillir|blanchir/, 'Booster (P) avec couvercle : l’eau bout en 4 à 6 min. Puis 7 pour garder l’ébullition.'],
   [/feu tres vif|saisir|faire sauter|wok/, 'Puissance 8 à 9. Poêle chaude en 1 min : ajoutez la matière grasse juste avant.'],
   [/feu vif|faire (bien )?dorer|colorer|griller/, 'Puissance 7 à 8.'],
   [/feu moyen|feu modere|faire revenir|suer|fondre (les |l )?oignon/, 'Puissance 5 à 6.'],

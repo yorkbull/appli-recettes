@@ -114,7 +114,7 @@ function lotsPreparation(plats: Plat[]): string[] {
   return [...lots.values()].map(l => l.join(' + '));
 }
 
-// induction : l'eau bout en quelques minutes, on la lance juste avant les cuissons au lieu de la faire chauffer dès le début
+// induction : l'eau est lancée en Booster dès la mise en route (elle bout en 5 minutes environ)
 export function planCuisine(plats: Plat[], induction = false): { taches: Tache[]; minutesSession: number; minutesSepares: number } {
   const taches: Tache[] = [];
   // 1. Mise en route

@@ -30,6 +30,7 @@ npm install
 npm run dev        # http://localhost:5173
 npm run build      # dossier dist/
 npx tsx tests/quantites.test.ts
+npx tsx tests/frigo.test.ts
 node tests/e2e.cjs <dossier-captures> <photo.png>   # avec dist servi sur BASE
 ```
 

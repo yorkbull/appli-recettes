@@ -244,17 +244,23 @@ function MenuCase({ pos, onFermer, onMode, onPour, onRetirerPour }: {
   pos: Position; onFermer: () => void; onMode: (t: 'deplacer' | 'copier') => void; onPour: (personne: string) => void; onRetirerPour: (personne: string) => void;
 }) {
   const { planning, parId, mettreCase } = useStore();
+  // Restes : jour (les 7 jours qui suivent le repas) et repas au choix ; par défaut le lendemain midi
+  const [restesOuvert, setRestesOuvert] = useState(false);
+  const [jourRestes, setJourRestes] = useState(() => ajouterJours(pos.date, 1));
+  const [momentRestes, setMomentRestes] = useState<Moment>('midi');
   const c = planning[pos.date]?.[pos.moment];
   if (!c) return null;
   const r = 'recetteId' in c ? parId[c.recetteId] : undefined;
-  const demain = ajouterJours(pos.date, 1);
-  const cibleRestes = planning[demain]?.midi;
+  const joursRestes = Array.from({ length: 7 }, (_, i) => ajouterJours(pos.date, i + (pos.moment === 'soir' ? 1 : 0)));
+  // le même jour, seulement les repas d'après
+  const momentsPossibles = (d: string) => MOMENTS.filter(m => d !== pos.date || MOMENTS.indexOf(m) > MOMENTS.indexOf(pos.moment));
   const restes = () => {
     if (c.type !== 'recette') return;
-    if (cibleRestes && !confirm(`Remplacer le repas prévu ${nomJour(demain)} midi ?`)) return;
+    const quand = `${nomJour(jourRestes)} ${MOMENT_LABEL[momentRestes].toLowerCase()}`;
+    if (planning[jourRestes]?.[momentRestes] && !confirm(`Remplacer le repas prévu ${quand} ?`)) return;
     mettreCase(pos.date, pos.moment, { ...c, portions: c.portions * 2 });
-    mettreCase(demain, 'midi', { type: 'restes', recetteId: c.recetteId, portions: c.portions });
-    toast(`Portions doublées, restes ${nomJour(demain)} midi`);
+    mettreCase(jourRestes, momentRestes, { type: 'restes', recetteId: c.recetteId, portions: c.portions });
+    toast(`Portions doublées, restes ${quand}`);
     onFermer();
   };
   return (
@@ -265,7 +271,23 @@ function MenuCase({ pos, onFermer, onMode, onPour, onRetirerPour }: {
       <button className="action" onClick={() => { mettreCase(pos.date, pos.moment, c.mange ? sansCoche(c) : { ...c, mange: true }); toast(c.mange ? 'Repas à manger' : 'Repas marqué comme mangé'); onFermer(); }}>
         {c.mange ? 'Pas encore mangé' : 'Marquer comme mangé'}
       </button>
-      {c.type === 'recette' && <button className="action" onClick={restes}>Faire des restes pour {nomJour(demain)} midi</button>}
+      {c.type === 'recette' && !restesOuvert && <button className="action" onClick={() => setRestesOuvert(true)}>Faire des restes…</button>}
+      {c.type === 'recette' && restesOuvert && (
+        <div className="choix-restes">
+          <p className="petit" style={{ margin: '4px 0' }}>Restes pour quel jour ?</p>
+          <div className="pastilles wrap">
+            {joursRestes.map(d => <button key={d} className={'pastille petite' + (d === jourRestes ? ' on' : '')} aria-pressed={d === jourRestes}
+              onClick={() => { setJourRestes(d); if (!momentsPossibles(d).includes(momentRestes)) setMomentRestes(momentsPossibles(d)[0]); }}>
+              {d === pos.date ? 'Même jour' : d === ajouterJours(pos.date, 1) ? 'Demain' : nomJour(d)} {depuisIso(d).getDate()}</button>)}
+          </div>
+          <p className="petit" style={{ margin: '8px 0 4px' }}>Quel repas ?</p>
+          <div className="pastilles wrap">
+            {momentsPossibles(jourRestes).map(m => <button key={m} className={'pastille petite' + (m === momentRestes ? ' on' : '')} aria-pressed={m === momentRestes}
+              onClick={() => setMomentRestes(m)}>{MOMENT_LABEL[m]}{planning[jourRestes]?.[m] ? ' (déjà prévu)' : ''}</button>)}
+          </div>
+          <button className="btn principal plein" style={{ marginTop: 10 }} onClick={restes}>Restes {nomJour(jourRestes)} {MOMENT_LABEL[momentRestes].toLowerCase()}</button>
+        </div>
+      )}
       {c.type === 'recette' && (c.pour ?? []).map(a => <div key={a.personne} style={{ display: 'contents' }}>
         <button className="action" onClick={() => onPour(a.personne)}>Changer {a.personne ? `le plat de ${a.personne}` : 'l’autre plat'}{parId[a.recetteId] ? ` (${parId[a.recetteId].titre})` : ''}</button>
         <button className="action" onClick={() => onRetirerPour(a.personne)}>Retirer {a.personne ? `le plat de ${a.personne}` : 'l’autre plat'}</button>
