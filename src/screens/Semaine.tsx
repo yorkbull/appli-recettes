@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
-import { MOMENTS, MOMENT_LABEL, nomPlatPour, sansCoche, type Case, type Gout, type Moment, type Recette } from '../types';
+import { MOMENTS, MOMENT_LABEL, joursDe, libellePortions, nomPlatPour, portionsParRepas, sansCoche, type Case, type Gout, type Moment, type Recette } from '../types';
 import { ajouterJours, aujourdhui, dateLongue, depuisIso, joursSemaine, lundi, nomJour, titreSemaine } from '../lib/dates';
 import { Feuille, Icone, toast, useAppuiLong } from '../ui';
 import Choisir from './Choisir';
@@ -186,7 +186,7 @@ function CaseRepas({ date, moment, c, cible, onToucher, onLong, onVider, onPour 
       {autres.map(p => <div key={p.personne} className="case-pour" aria-hidden="true">{p.personne ? p.personne + ' : ' : '+ '}{p.r.titre}</div>)}
       {c && (
         <div className="case-pied">
-          <span>{'portions' in c ? `${c.portions} p.` : ''}</span>
+          <span>{libellePortions(c)}</span>
           {!cible && c.type === 'recette' && <button className="corbeille plus-plat" aria-label={`Ajouter un autre plat au ${MOMENT_LABEL[moment].toLowerCase()} du ${dateLongue(date)}`} onClick={() => onPour('')}>+</button>}
           {!cible && <button className="corbeille" aria-label={`Retirer le repas du ${MOMENT_LABEL[moment].toLowerCase()}`} onClick={onVider}>{Icone.corbeille}</button>}
         </div>
@@ -216,7 +216,7 @@ function LigneRepas({ date, moment, c, cible, onToucher, onLong, onVider, onPour
             <span>{c.type === 'restes' && <span className="etiquette restes">Restes</span>} {r.titre}</span>
           </> : <span className="vide">Recette supprimée</span>)}
         </span>
-        {c && <span className="doux petit">{'portions' in c ? `${c.portions} p.` : ''}</span>}
+        {c && <span className="doux petit">{libellePortions(c)}</span>}
       </button>
       {c && !cible ? <button className="corbeille" aria-label={`Retirer le repas du ${MOMENT_LABEL[moment].toLowerCase()}`} onClick={onVider}>{Icone.corbeille}</button> : <span />}
       {autres.map(p => (
@@ -258,14 +258,16 @@ function MenuCase({ pos, onFermer, onMode, onPour, onRetirerPour }: {
     if (c.type !== 'recette') return;
     const quand = `${nomJour(jourRestes)} ${MOMENT_LABEL[momentRestes].toLowerCase()}`;
     if (planning[jourRestes]?.[momentRestes] && !confirm(`Remplacer le repas prévu ${quand} ?`)) return;
-    mettreCase(pos.date, pos.moment, { ...c, portions: c.portions * 2 });
-    mettreCase(jourRestes, momentRestes, { type: 'restes', recetteId: c.recetteId, portions: c.portions });
-    toast(`Portions doublées, restes ${quand}`);
+    const parRepas = portionsParRepas(c), jours = joursDe(c) + 1;
+    mettreCase(pos.date, pos.moment, { ...c, portions: parRepas * jours, jours });
+    mettreCase(jourRestes, momentRestes, { type: 'restes', recetteId: c.recetteId, portions: parRepas });
+    toast(`Quantités pour ${jours} jours, restes ${quand}`);
     onFermer();
   };
   return (
     <Feuille titre={r?.titre ?? (c.type === 'dehors' ? 'Repas dehors' : 'Repas')} sousTitre={`${dateLongue(pos.date)} · ${MOMENT_LABEL[pos.moment]}`} onFermer={onFermer}>
       {r && <button className="action" onClick={() => aller(`/recette/${r.id}?portions=${'portions' in c ? c.portions : r.portions}`)}>Voir la recette</button>}
+      {'portions' in c && <Quantites pos={pos} c={c} />}
       <button className="action" onClick={() => onMode('deplacer')}>Déplacer</button>
       <button className="action" onClick={() => onMode('copier')}>Copier vers une autre case</button>
       <button className="action" onClick={() => { mettreCase(pos.date, pos.moment, c.mange ? sansCoche(c) : { ...c, mange: true }); toast(c.mange ? 'Repas à manger' : 'Repas marqué comme mangé'); onFermer(); }}>
@@ -293,17 +295,59 @@ function MenuCase({ pos, onFermer, onMode, onPour, onRetirerPour }: {
         <button className="action" onClick={() => onRetirerPour(a.personne)}>Retirer {a.personne ? `le plat de ${a.personne}` : 'l’autre plat'}</button>
       </div>)}
       {c.type === 'recette' && <button className="action" onClick={() => onPour('')}>Ajouter un autre plat (pour tout le monde, Marion ou Charles…)</button>}
-      {'portions' in c && (
-        <div className="action" style={{ justifyContent: 'space-between' }}>
-          <span>Portions</span>
-          <span className="compteur">
-            <button aria-label="Moins" onClick={() => mettreCase(pos.date, pos.moment, { ...c, portions: Math.max(1, c.portions - 1) })}>−</button>
-            <output>{c.portions}</output>
-            <button aria-label="Plus" onClick={() => mettreCase(pos.date, pos.moment, { ...c, portions: c.portions + 1 })}>+</button>
-          </span>
-        </div>
-      )}
       <button className="action danger" onClick={() => { mettreCase(pos.date, pos.moment, null); toast('Case vidée'); onFermer(); }}>Vider la case</button>
     </Feuille>
+  );
+}
+
+// Quantités d'un repas : portions par repas et, pour un plat, nombre de jours pour lesquels on le cuisine.
+// Les courses, le coût et le batch cooking prennent le total (portions par repas × jours).
+function Quantites({ pos, c }: { pos: Position; c: Extract<Case, { portions: number }> }) {
+  const { planning, parId, mettreCase } = useStore();
+  const jours = joursDe(c), parRepas = portionsParRepas(c);
+  const plat = c.type === 'recette';
+  const changer = (p: number, j: number) => {
+    if (c.type === 'recette') { const { jours: _avant, ...reste } = c; void _avant; mettreCase(pos.date, pos.moment, j > 1 ? { ...reste, portions: p * j, jours: j } : { ...reste, portions: p }); }
+    else mettreCase(pos.date, pos.moment, { ...c, portions: p });
+  };
+  // restes déjà prévus de ce plat dans les 7 jours qui suivent : on n'ajoute que ceux qui manquent,
+  // au même repas des jours suivants, seulement dans les cases libres
+  const semaineApres = Array.from({ length: 7 }, (_, i) => ajouterJours(pos.date, i + 1));
+  const dejaRestes = 'recetteId' in c ? [pos.date, ...semaineApres].flatMap(d => MOMENTS.map(m => planning[d]?.[m]))
+    .filter(x => x?.type === 'restes' && x.recetteId === c.recetteId).length : 0;
+  const manquent = Math.max(0, jours - 1 - dejaRestes);
+  const libres = semaineApres.filter(d => !planning[d]?.[pos.moment]).slice(0, manquent);
+  const placerRestes = () => {
+    if (c.type !== 'recette') return;
+    for (const d of libres) mettreCase(d, pos.moment, { type: 'restes', recetteId: c.recetteId, portions: parRepas });
+    toast(libres.length > 1 ? `Restes ajoutés sur ${libres.length} jours` : 'Restes ajoutés');
+  };
+  const titre = 'recetteId' in c ? parId[c.recetteId]?.titre : undefined;
+  return (
+    <div className="quantites">
+      <div className="ligne-quantite">
+        <span>{plat ? 'Portions par repas' : 'Portions'}</span>
+        <span className="compteur">
+          <button aria-label="Moins de portions" onClick={() => changer(Math.max(1, parRepas - 1), jours)}>−</button>
+          <output>{parRepas}</output>
+          <button aria-label="Plus de portions" onClick={() => changer(parRepas + 1, jours)}>+</button>
+        </span>
+      </div>
+      {plat && <>
+        <p className="petit" style={{ margin: '10px 0 4px' }}>Cuisiner pour combien de jours ?</p>
+        <div className="pastilles wrap">
+          {[1, 2, 3, 4, 5].map(j => <button key={j} className={'pastille petite' + (j === jours ? ' on' : '')} aria-pressed={j === jours}
+            onClick={() => changer(parRepas, j)}>{j === 1 ? '1 jour' : `${j} jours`}</button>)}
+        </div>
+        {jours > 1 && <p className="petit doux" style={{ margin: '8px 0 0' }}>
+          {titre ?? 'Ce plat'} : {c.portions} portions cuisinées ({parRepas} × {jours} jours). La liste de courses et le coût suivent.
+        </p>}
+        {jours > 1 && libres.length > 0 && (
+          <button className="btn plein" style={{ marginTop: 8 }} onClick={placerRestes}>
+            Mettre les restes au {MOMENT_LABEL[pos.moment].toLowerCase()} {libres.length > 1 ? `(${libres.length} jours : ${libres.map(nomJour).join(', ')})` : `(${nomJour(libres[0])})`}
+          </button>
+        )}
+      </>}
+    </div>
   );
 }

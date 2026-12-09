@@ -67,6 +67,23 @@ const res = []; const ok = (n, c, d = '') => { res.push([c ? '✓' : '✗', n, d
   await page.click('.choix-restes >> text=Restes mardi midi');
   ok('Restes mardi midi', (await page.locator('.jour').nth(1).locator('.case').nth(1).innerText()).includes('Restes'));
   ok('Portions doublées lundi soir (2 → 4)', (await caseLundiSoir.innerText()).includes('4 p.'), await caseLundiSoir.innerText());
+  // Quantités pour plusieurs jours : 2 portions par repas × 3 jours, les courses suivent
+  await page.mouse.move(b.x + 100, b.y + 20); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+  await page.waitForSelector('.feuille .quantites');
+  ok('Quantités : 2 par repas, 2 jours après les restes', await page.locator('.quantites output').innerText() === '2' && await page.locator('.quantites .pastille.on').innerText() === '2 jours');
+  await page.click('.quantites >> text=3 jours');
+  ok('3 jours : 6 portions', (await caseLundiSoir.innerText()).includes('6 p. · 3 j.'), await caseLundiSoir.innerText());
+  ok('Bouton restes jours suivants', await page.locator('.quantites button.btn').count() === 1, await page.locator('.quantites').innerText());
+  await shot('05b-quantites');
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+  await page.click('.menu a:has-text("Courses")'); await page.waitForSelector('.carte.rayon');
+  const spag = await page.locator('.article', { hasText: 'Spaghetti' }).innerText();
+  ok('Courses : 600 g de spaghetti (2 × 3 jours, recette pour 4)', spag.includes('600 g'), spag);
+  await page.click('.menu a:has-text("Semaine")'); await page.waitForSelector('.case');
+  await page.mouse.move(b.x + 100, b.y + 20); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();
+  await page.waitForSelector('.feuille .quantites'); await page.click('.quantites >> text=2 jours');
+  ok('Retour à 2 jours : 4 p.', (await caseLundiSoir.innerText()).includes('4 p. · 2 j.'), await caseLundiSoir.innerText());
+  await page.keyboard.press('Escape'); await page.waitForTimeout(200);
   // déplacer les restes vers jeudi midi
   const mardi = page.locator('.jour').nth(1).locator('.case').nth(1); const bb = await mardi.boundingBox();
   await page.mouse.move(bb.x + 100, bb.y + 20); await page.mouse.down(); await page.waitForTimeout(700); await page.mouse.up();

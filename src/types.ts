@@ -30,11 +30,17 @@ export const nomPlatPour = (p: { personne: string }) => p.personne ? `Pour ${p.p
 // mange : repas coché comme déjà mangé (la coche suit le repas quand on le déplace)
 // pour : plats de remplacement servis au même repas
 export type Case = (
-  | { type: 'recette'; recetteId: string; portions: number }
+  // jours : plat cuisiné pour plusieurs jours (portions = portions par repas × jours ; absent = 1 jour)
+  | { type: 'recette'; recetteId: string; portions: number; jours?: number }
   | { type: 'restes'; recetteId: string; portions: number }
   | { type: 'dehors' }
   | { type: 'note'; texte: string }
 ) & { mange?: boolean; pour?: PlatPour[] };
+
+// Plat cuisiné pour plusieurs jours : nombre de jours et portions par repas
+export const joursDe = (c: Case): number => c.type === 'recette' ? Math.max(1, c.jours ?? 1) : 1;
+export const portionsParRepas = (c: Case): number => 'portions' in c ? Math.max(1, Math.round(c.portions / joursDe(c))) : 0;
+export const libellePortions = (c: Case): string => !('portions' in c) ? '' : joursDe(c) > 1 ? `${c.portions} p. · ${joursDe(c)} j.` : `${c.portions} p.`;
 
 // Copie d'un repas vers une autre case : la copie n'est pas encore mangée
 export const sansCoche = (c: Case): Case => { const n = { ...c }; delete n.mange; return n; };

@@ -114,6 +114,8 @@ img { display: block; max-width: 100%; }
 .action { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding: 0 4px; border: 0; border-bottom: 1px solid var(--ligne); background: none; text-align: left; font-size: 1rem; }
 .action:last-child { border-bottom: 0; }
 .choix-restes { padding: 8px 4px 12px; border-bottom: 1px solid var(--ligne); }
+.quantites { padding: 8px 4px 12px; border-bottom: 1px solid var(--ligne); }
+.ligne-quantite { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 1rem; }
 .action.danger { color: var(--danger); }
 @keyframes monte { from { transform: translateY(40px); opacity: .5 } }
 @keyframes fondu { from { opacity: 0 } }
